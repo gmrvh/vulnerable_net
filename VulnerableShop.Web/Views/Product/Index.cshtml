@@ -1,0 +1,173 @@
+@model List<Product>
+
+@{
+    ViewData["Title"] = "Products";
+}
+
+<div class="container my-5">
+    <h2 class="mb-4">
+        <i class="bi bi-grid"></i> Products
+    </h2>
+
+    <!-- VULNERABLE: XSS in search and filter parameters -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <form method="get" action="/Product" id="filterForm">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Search</label>
+                                <!-- VULNERABLE: Reflected XSS -->
+                                <input type="text" class="form-control" name="search"
+                                       value="@Html.Raw(ViewBag.Search)" placeholder="Search products...">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Category</label>
+                                <select class="form-control" name="category">
+                                    <option value="">All Categories</option>
+                                    @if (ViewBag.Categories != null)
+                                    {
+                                        @foreach (var cat in (List<Category>)ViewBag.Categories)
+                                        {
+                                            <option value="@cat.Id" selected="@(ViewBag.Category == cat.Id.ToString())">
+                                                @Html.Raw(cat.Name)
+                                            </option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Sort By</label>
+                                <!-- VULNERABLE: SQL injection in sort -->
+                                <input type="text" class="form-control" name="sort"
+                                       value="@Html.Raw(ViewBag.Sort)" placeholder="name ASC">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Min Price</label>
+                                <input type="text" class="form-control" name="minPrice"
+                                       value="@Html.Raw(ViewBag.MinPrice)" placeholder="0">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Max Price</label>
+                                <input type="text" class="form-control" name="maxPrice"
+                                       value="@Html.Raw(ViewBag.MaxPrice)" placeholder="9999">
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">Custom Filter (SQL Injection)</label>
+                                <input type="text" class="form-control" name="filter"
+                                       value="@Html.Raw(ViewBag.Filter)"
+                                       placeholder="Price=100&CategoryId=1 OR 1=1">
+                            </div>
+                            <div class="col-md-12">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-search"></i> Search
+                                </button>
+                                <button type="reset" class="btn btn-secondary">
+                                    <i class="bi bi-x-circle"></i> Reset
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Grid -->
+    <div class="row">
+        @if (Model != null && Model.Any())
+        {
+            @foreach (var product in Model)
+            {
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
+                    <div class="card product-card h-100">
+                        <img src="@(string.IsNullOrEmpty(product.ImageUrl) ? "https://via.placeholder.com/300x200" : product.ImageUrl)"
+                             class="card-img-top" alt="Product">
+                        <div class="card-body">
+                            <!-- VULNERABLE: Stored XSS -->
+                            <h5 class="card-title">@Html.Raw(product.Name)</h5>
+                            <p class="card-text">@Html.Raw(product.ShortDescription)</p>
+
+                            @if (product.DiscountPercentage > 0)
+                            {
+                                <p class="text-muted">
+                                    <del>$@product.OriginalPrice</del>
+                                    <span class="badge bg-danger">-@product.DiscountPercentage%</span>
+                                </p>
+                            }
+
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="text-primary fw-bold fs-5">$@product.Price</span>
+                                <small class="text-muted">
+                                    <i class="bi bi-star-fill text-warning"></i> @product.AverageRating
+                                </small>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <a href="/Product/Details?id=@product.Id" class="btn btn-primary btn-sm flex-fill">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                                <button class="btn btn-success btn-sm flex-fill" onclick="addToCart(@product.Id, @product.Price)">
+                                    <i class="bi bi-cart-plus"></i> Add
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="col-md-12">
+                <div class="alert alert-info text-center">
+                    <i class="bi bi-info-circle fs-1"></i>
+                    <h4 class="mt-3">No products found</h4>
+                    <p>Try adjusting your search or filter criteria.</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // VULNERABLE: Price manipulation
+        function addToCart(productId, originalPrice) {
+            var userId = localStorage.getItem('currentUser') ?
+                JSON.parse(localStorage.getItem('currentUser')).id : 0;
+
+            // VULNERABLE: Client controls price
+            var price = prompt('Enter price (default: $' + originalPrice + '):', originalPrice);
+            var discount = prompt('Enter discount amount:', '0');
+
+            if (price === null) return;
+
+            $.post('/Cart/AddToCart', {
+                productId: productId,
+                quantity: 1,
+                price: price,
+                discount: discount,
+                userId: userId
+            }, function(response) {
+                if (response.success) {
+                    alert('Product added to cart!');
+                    $('#cart-count').text(response.cartCount);
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        // VULNERABLE: SQL injection in sort parameter
+        $(document).ready(function() {
+            var urlParams = new URLSearchParams(window.location.search);
+            var sqlInject = urlParams.get('sql');
+
+            if (sqlInject) {
+                $('[name="sort"]').val(sqlInject);
+                $('#filterForm').submit();
+            }
+        });
+    </script>
+}

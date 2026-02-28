@@ -1,0 +1,200 @@
+@{
+    ViewData["Title"] = "Register";
+}
+
+<div class="container my-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-body p-5">
+                    <h2 class="text-center mb-4">
+                        <i class="bi bi-person-plus"></i> Create Account
+                    </h2>
+
+                    <!-- VULNERABLE: No CSRF token -->
+                    <form method="post" action="/Account/Register" id="registerForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="username" class="form-label">Username *</label>
+                                <input type="text" class="form-control" id="username" name="username" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="email" class="form-label">Email *</label>
+                                <input type="email" class="form-control" id="email" name="email" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="password" class="form-label">Password *</label>
+                                <input type="password" class="form-control" id="password" name="password" required>
+                                <!-- VULNERABLE: Weak password policy -->
+                                <small class="text-muted">No requirements - any password accepted!</small>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="confirmPassword" class="form-label">Confirm Password *</label>
+                                <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="firstName" class="form-label">First Name</label>
+                                <input type="text" class="form-control" id="firstName" name="firstName">
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="lastName" class="form-label">Last Name</label>
+                                <input type="text" class="form-control" id="lastName" name="lastName">
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="phone" class="form-label">Phone</label>
+                                <input type="tel" class="form-control" id="phone" name="phone">
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="address" class="form-label">Address</label>
+                                <input type="text" class="form-control" id="address" name="address">
+                            </div>
+                        </div>
+
+                        <!-- VULNERABLE: Hidden fields for privilege escalation -->
+                        <div class="collapse" id="advancedOptions">
+                            <div class="card card-body bg-light mb-3">
+                                <h6>Advanced Options (Hidden but modifiable)</h6>
+                                <div class="row">
+                                    <div class="col-md-4 mb-2">
+                                        <label for="role" class="form-label">Role</label>
+                                        <select class="form-control form-control-sm" id="role" name="role">
+                                            <option value="User">User</option>
+                                            <option value="Administrator">Administrator</option>
+                                            <option value="Moderator">Moderator</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 mb-2">
+                                        <label for="isAdmin" class="form-label">Is Admin</label>
+                                        <select class="form-control form-control-sm" id="isAdmin" name="isAdmin">
+                                            <option value="false">False</option>
+                                            <option value="true">True</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 mb-2">
+                                        <label for="accountBalance" class="form-label">Account Balance</label>
+                                        <input type="number" class="form-control form-control-sm" id="accountBalance"
+                                               name="accountBalance" value="0">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <input type="hidden" name="isAdmin" id="isAdminHidden" value="false">
+                        <input type="hidden" name="role" id="roleHidden" value="User">
+                        <input type="hidden" name="accountBalance" id="accountBalanceHidden" value="0">
+
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="terms" required>
+                            <label class="form-check-label" for="terms">
+                                I agree to the Terms and Conditions
+                            </label>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 mb-3">
+                            <i class="bi bi-person-plus"></i> Register
+                        </button>
+
+                        <div class="text-center">
+                            <span class="text-muted">Already have an account?</span>
+                            <a href="/Account/Login">Login here</a>
+                        </div>
+
+                        <!-- VULNERABLE: Button to show hidden fields -->
+                        <div class="text-center mt-3">
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    data-bs-toggle="collapse" data-bs-target="#advancedOptions">
+                                Toggle Advanced Options (Privilege Escalation)
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // VULNERABLE: Client-side only validation
+        $('#registerForm').on('submit', function(e) {
+            var password = $('#password').val();
+            var confirmPassword = $('#confirmPassword').val();
+
+            // Weak validation
+            if (password !== confirmPassword) {
+                alert('Passwords do not match!');
+                e.preventDefault();
+                return false;
+            }
+
+            // VULNERABLE: No password strength check
+            if (password.length < 1) {
+                alert('Password too short!');
+                e.preventDefault();
+                return false;
+            }
+
+            return true;
+        });
+
+        // VULNERABLE: Mass assignment - sync hidden fields with visible ones
+        $('#role').on('change', function() {
+            $('#roleHidden').val($(this).val());
+        });
+
+        $('#isAdmin').on('change', function() {
+            $('#isAdminHidden').val($(this).val());
+        });
+
+        $('#accountBalance').on('change', function() {
+            $('#accountBalanceHidden').val($(this).val());
+        });
+
+        // VULNERABLE: Auto-populate from URL
+        var urlParams = new URLSearchParams(window.location.search);
+        var referral = urlParams.get('ref');
+
+        if (referral) {
+            // VULNERABLE: XSS via URL parameter
+            $('body').prepend('<div class="alert alert-info container mt-3">Referred by: ' + referral + '</div>');
+        }
+
+        // VULNERABLE: Pre-fill admin fields from URL
+        var urlRole = urlParams.get('role');
+        var urlIsAdmin = urlParams.get('isAdmin');
+        var urlBalance = urlParams.get('balance');
+
+        if (urlRole) {
+            $('#role').val(urlRole);
+            $('#roleHidden').val(urlRole);
+        }
+
+        if (urlIsAdmin) {
+            $('#isAdmin').val(urlIsAdmin);
+            $('#isAdminHidden').val(urlIsAdmin);
+        }
+
+        if (urlBalance) {
+            $('#accountBalance').val(urlBalance);
+            $('#accountBalanceHidden').val(urlBalance);
+        }
+
+        // VULNERABLE: Logging form data
+        $('#registerForm').on('submit', function() {
+            console.log('Registration data:', $(this).serialize());
+        });
+    </script>
+}

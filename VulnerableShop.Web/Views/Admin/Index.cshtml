@@ -1,0 +1,412 @@
+@{
+    ViewData["Title"] = "Admin Panel";
+}
+
+<div class="container-fluid my-5">
+    <h2 class="mb-4">
+        <i class="bi bi-shield-lock"></i> Admin Panel
+    </h2>
+
+    <!-- VULNERABLE: No authentication check displayed -->
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        <strong>Warning:</strong> This admin panel has NO authentication! Anyone can access it.
+    </div>
+
+    <!-- Dashboard Stats -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Total Users</h6>
+                    <h2>@ViewBag.Stats.TotalUsers</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Total Products</h6>
+                    <h2>@ViewBag.Stats.TotalProducts</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Total Orders</h6>
+                    <h2>@ViewBag.Stats.TotalOrders</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark">
+                <div class="card-body">
+                    <h6 class="card-title">Total Revenue</h6>
+                    <h2>$@ViewBag.Stats.TotalRevenue.ToString("F2")</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" data-bs-toggle="tab" href="#command">
+                <i class="bi bi-terminal"></i> Command Execution
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#files">
+                <i class="bi bi-folder"></i> File Operations
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#sql">
+                <i class="bi bi-database"></i> SQL Query
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#users">
+                <i class="bi bi-people"></i> User Management
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#system">
+                <i class="bi bi-cpu"></i> System Info
+            </a>
+        </li>
+    </ul>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+        <!-- Command Execution Tab -->
+        <div id="command" class="tab-pane fade show active">
+            <div class="card">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-exclamation-triangle"></i> OS Command Execution (RCE)
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <!-- VULNERABLE: Command Injection -->
+                    <form method="post" action="/Admin/ExecuteCommand">
+                        <div class="mb-3">
+                            <label class="form-label">Command:</label>
+                            <input type="text" class="form-control" name="command"
+                                   placeholder="dir, whoami, ipconfig, etc.">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Arguments:</label>
+                            <input type="text" class="form-control" name="args"
+                                   placeholder="Additional arguments">
+                        </div>
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-terminal"></i> Execute Command
+                        </button>
+                    </form>
+
+                    <div class="mt-3">
+                        <h6>Quick Commands:</h6>
+                        <button class="btn btn-sm btn-outline-danger me-2" onclick="executeCmd('dir', '')">dir</button>
+                        <button class="btn btn-sm btn-outline-danger me-2" onclick="executeCmd('whoami', '')">whoami</button>
+                        <button class="btn btn-sm btn-outline-danger me-2" onclick="executeCmd('ipconfig', '/all')">ipconfig</button>
+                        <button class="btn btn-sm btn-outline-danger me-2" onclick="executeCmd('systeminfo', '')">systeminfo</button>
+                        <button class="btn btn-sm btn-outline-danger me-2" onclick="executeCmd('net', 'user')">net user</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Operations Tab -->
+        <div id="files" class="tab-pane fade">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header bg-warning">
+                            <h6 class="mb-0">Read File (Path Traversal)</h6>
+                        </div>
+                        <div class="card-body">
+                            <form method="get" action="/Admin/ReadFile">
+                                <div class="mb-3">
+                                    <label class="form-label">File Path:</label>
+                                    <input type="text" class="form-control" name="filePath"
+                                           placeholder="C:\path\to\file.txt or ..\..\..\windows\system32\drivers\etc\hosts">
+                                </div>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="bi bi-file-text"></i> Read File
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header bg-warning">
+                            <h6 class="mb-0">Write File</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">File Path:</label>
+                                <input type="text" class="form-control" id="writeFilePath"
+                                       placeholder="C:\path\to\file.txt">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Content:</label>
+                                <textarea class="form-control" id="writeFileContent" rows="3"></textarea>
+                            </div>
+                            <button class="btn btn-warning" onclick="writeFile()">
+                                <i class="bi bi-pencil"></i> Write File
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header bg-warning">
+                            <h6 class="mb-0">File Upload (No Validation)</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Upload Path (optional):</label>
+                                <input type="text" class="form-control" id="uploadPath"
+                                       placeholder="C:\custom\path\ (default: wwwroot/uploads)">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Select File:</label>
+                                <input type="file" class="form-control" id="fileUpload">
+                            </div>
+                            <button class="btn btn-warning" onclick="uploadFile()">
+                                <i class="bi bi-upload"></i> Upload File
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SQL Query Tab -->
+        <div id="sql" class="tab-pane fade">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">SQL Query Executor</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="/Admin/ExecuteQuery">
+                        <div class="mb-3">
+                            <label class="form-label">SQL Query:</label>
+                            <textarea class="form-control" name="query" rows="5"
+                                      placeholder="SELECT * FROM Users"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-play-fill"></i> Execute Query
+                        </button>
+                    </form>
+
+                    <div class="mt-3">
+                        <h6>Quick Queries:</h6>
+                        <button class="btn btn-sm btn-outline-primary me-2" onclick="setQuery('SELECT * FROM Users')">All Users</button>
+                        <button class="btn btn-sm btn-outline-primary me-2" onclick="setQuery('SELECT * FROM Products')">All Products</button>
+                        <button class="btn btn-sm btn-outline-primary me-2" onclick="setQuery('SELECT * FROM Orders')">All Orders</button>
+                        <button class="btn btn-sm btn-outline-primary me-2" onclick="setQuery('SELECT * FROM PaymentMethods')">Payment Methods</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Management Tab -->
+        <div id="users" class="tab-pane fade">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">User Management</h5>
+                </div>
+                <div class="card-body">
+                    <form method="get" action="/Admin/Users" class="mb-3">
+                        <div class="row">
+                            <div class="col-md-5">
+                                <input type="text" class="form-control" name="search"
+                                       placeholder="Search users...">
+                            </div>
+                            <div class="col-md-3">
+                                <select class="form-control" name="role">
+                                    <option value="">All Roles</option>
+                                    <option value="Administrator">Administrator</option>
+                                    <option value="User">User</option>
+                                    <option value="Moderator">Moderator</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-primary">Search</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Recent Users -->
+                    @if (ViewBag.RecentUsers != null)
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Username</th>
+                                        <th>Email</th>
+                                        <!-- VULNERABLE: Exposing passwords -->
+                                        <th>Password</th>
+                                        <th>Role</th>
+                                        <th>Balance</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var user in (List<User>)ViewBag.RecentUsers)
+                                    {
+                                        <tr>
+                                            <td>@user.Id</td>
+                                            <td>@user.Username</td>
+                                            <td>@user.Email</td>
+                                            <td><code>@user.Password</code></td>
+                                            <td>
+                                                <span class="badge bg-@(user.IsAdmin ? "danger" : "primary")">
+                                                    @user.Role
+                                                </span>
+                                            </td>
+                                            <td>$@user.AccountBalance</td>
+                                            <td>
+                                                <button class="btn btn-sm btn-danger" onclick="deleteUser(@user.Id)">
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- System Info Tab -->
+        <div id="system" class="tab-pane fade">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">System Information</h5>
+                </div>
+                <div class="card-body">
+                    <form method="get" action="/Admin/SystemInfo">
+                        <div class="mb-3">
+                            <label class="form-label">Check Type:</label>
+                            <select class="form-control" name="checkType">
+                                <option value="basic">Basic Info (systeminfo)</option>
+                                <option value="network">Network Config (ipconfig)</option>
+                                <option value="disk">Disk Info (wmic)</option>
+                                <option value="processes">Process List (tasklist)</option>
+                                <option value="services">Services (net start)</option>
+                                <option value="users">System Users (net user)</option>
+                                <option value="custom">Custom Command...</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-info">
+                            <i class="bi bi-cpu"></i> Get System Info
+                        </button>
+                    </form>
+
+                    <div class="mt-3">
+                        <h6>Quick Actions:</h6>
+                        <button class="btn btn-sm btn-outline-danger me-2" onclick="backupDatabase()">
+                            <i class="bi bi-database"></i> Backup Database
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning me-2" onclick="viewLogs()">
+                            <i class="bi bi-file-text"></i> View Logs
+                        </button>
+                        <button class="btn btn-sm btn-outline-info me-2" onclick="exportData()">
+                            <i class="bi bi-download"></i> Export Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // VULNERABLE: No CSRF protection
+        function executeCmd(command, args) {
+            var form = $('<form method="post" action="/Admin/ExecuteCommand"></form>');
+            form.append($('<input type="hidden" name="command">').val(command));
+            form.append($('<input type="hidden" name="args">').val(args));
+            $('body').append(form);
+            form.submit();
+        }
+
+        function writeFile() {
+            $.post('/Admin/WriteFile', {
+                filePath: $('#writeFilePath').val(),
+                content: $('#writeFileContent').val()
+            }, function(response) {
+                if (response.success) {
+                    alert('File written successfully!');
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        function uploadFile() {
+            var formData = new FormData();
+            formData.append('file', $('#fileUpload')[0].files[0]);
+            formData.append('uploadPath', $('#uploadPath').val());
+
+            $.ajax({
+                url: '/Admin/UploadFile',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        alert('File uploaded: ' + response.path);
+                    } else {
+                        alert('Error: ' + response.error);
+                    }
+                }
+            });
+        }
+
+        function setQuery(query) {
+            $('[name="query"]').val(query);
+        }
+
+        function deleteUser(userId) {
+            if (confirm('Delete user ' + userId + '?')) {
+                $.post('/Admin/DeleteUser', { userId: userId }, function(response) {
+                    if (response.success) {
+                        location.reload();
+                    } else {
+                        alert('Error: ' + response.error);
+                    }
+                });
+            }
+        }
+
+        function backupDatabase() {
+            var path = prompt('Backup path (optional):', '');
+            $.post('/Admin/BackupDatabase', { backupPath: path }, function(response) {
+                alert(response.success ? 'Backup created!' : 'Error: ' + response.error);
+            });
+        }
+
+        function viewLogs() {
+            window.open('/Admin/Logs', '_blank');
+        }
+
+        function exportData() {
+            var table = prompt('Table name:', 'Users');
+            window.open('/Admin/ExportData?table=' + table + '&format=csv', '_blank');
+        }
+    </script>
+}

@@ -1,0 +1,313 @@
+@model List<CartItem>
+
+@{
+    ViewData["Title"] = "Shopping Cart";
+}
+
+<div class="container my-5">
+    <h2 class="mb-4">
+        <i class="bi bi-cart3"></i> Shopping Cart
+    </h2>
+
+    @if (Model != null && Model.Any())
+    {
+        <div class="row">
+            <div class="col-md-8">
+                <!-- VULNERABLE: Displaying user info -->
+                @if (ViewBag.User != null)
+                {
+                    var user = (User)ViewBag.User;
+                    <div class="alert alert-info">
+                        Shopping cart for: @Html.Raw(user.Username) (User ID: @user.Id)
+                        <!-- VULNERABLE: Can view anyone's cart via userId parameter -->
+                    </div>
+                }
+
+                <div class="card">
+                    <div class="card-body">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Price</th>
+                                    <th>Quantity</th>
+                                    <th>Discount</th>
+                                    <th>Total</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model)
+                                {
+                                    <tr id="cart-item-@item.Id">
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <img src="@(string.IsNullOrEmpty(item.Product.ImageUrl) ? "https://via.placeholder.com/80" : item.Product.ImageUrl)"
+                                                     class="img-thumbnail me-3" style="width: 80px;" alt="Product">
+                                                <div>
+                                                    <!-- VULNERABLE: Stored XSS -->
+                                                    <h6 class="mb-0">@Html.Raw(item.Product.Name)</h6>
+                                                    <small class="text-muted">SKU: @item.Product.SKU</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <!-- VULNERABLE: Client can edit price -->
+                                            <input type="number" class="form-control form-control-sm"
+                                                   id="price-@item.Id" value="@item.Price" step="0.01"
+                                                   style="width: 100px;" onchange="updateItem(@item.Id)">
+                                        </td>
+                                        <td>
+                                            <input type="number" class="form-control form-control-sm"
+                                                   id="quantity-@item.Id" value="@item.Quantity" min="1"
+                                                   style="width: 80px;" onchange="updateItem(@item.Id)">
+                                        </td>
+                                        <td>
+                                            <!-- VULNERABLE: Client can edit discount -->
+                                            <input type="number" class="form-control form-control-sm"
+                                                   id="discount-@item.Id" value="@item.DiscountAmount" step="0.01"
+                                                   style="width: 100px;" onchange="updateItem(@item.Id)">
+                                        </td>
+                                        <td class="fw-bold" id="total-@item.Id">
+                                            $@((item.Price * item.Quantity - item.DiscountAmount).ToString("F2"))
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-sm btn-danger" onclick="removeItem(@item.Id)">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-secondary" onclick="saveForLater(@item.Id)">
+                                                <i class="bi bi-bookmark"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+
+                        <div class="d-flex justify-content-between mt-3">
+                            <a href="/Product" class="btn btn-outline-primary">
+                                <i class="bi bi-arrow-left"></i> Continue Shopping
+                            </a>
+                            <!-- VULNERABLE: Can clear anyone's cart -->
+                            <button class="btn btn-outline-danger" onclick="clearCart(@ViewBag.UserId)">
+                                <i class="bi bi-trash"></i> Clear Cart
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Order Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- VULNERABLE: Client-side calculation can be manipulated -->
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Subtotal:</span>
+                            <span id="subtotal">$@ViewBag.Subtotal.ToString("F2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Tax (8%):</span>
+                            <span id="tax">$@ViewBag.Tax.ToString("F2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Shipping:</span>
+                            <span id="shipping">$@ViewBag.Shipping.ToString("F2")</span>
+                        </div>
+
+                        <!-- Coupon Code -->
+                        <div class="mb-3">
+                            <label class="form-label">Coupon Code</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="couponCode" placeholder="Enter code">
+                                <button class="btn btn-outline-secondary" onclick="applyCoupon()">
+                                    Apply
+                                </button>
+                            </div>
+                            <div id="coupon-result" class="mt-2"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between mb-2" id="discount-row" style="display: none;">
+                            <span>Discount:</span>
+                            <span class="text-success" id="discount">$0.00</span>
+                        </div>
+
+                        <hr>
+                        <div class="d-flex justify-content-between mb-3">
+                            <strong>Total:</strong>
+                            <strong class="text-primary fs-4" id="total">$@ViewBag.Total.ToString("F2")</strong>
+                        </div>
+
+                        <a href="/Checkout" class="btn btn-success w-100 btn-lg">
+                            <i class="bi bi-credit-card"></i> Proceed to Checkout
+                        </a>
+
+                        <!-- VULNERABLE: Share cart link -->
+                        <button class="btn btn-outline-secondary w-100 mt-2" onclick="shareCart()">
+                            <i class="bi bi-share"></i> Share Cart
+                        </button>
+                    </div>
+                </div>
+
+                <!-- VULNERABLE: Manual price override -->
+                <div class="card mt-3">
+                    <div class="card-header bg-warning">
+                        <h6 class="mb-0">Debug Options (Vulnerabilities)</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <label class="form-label">Override Total:</label>
+                            <input type="number" class="form-control form-control-sm" id="override-total" step="0.01">
+                            <button class="btn btn-sm btn-warning w-100 mt-2" onclick="overrideTotal()">
+                                Apply Override
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <i class="bi bi-cart-x display-1 text-muted"></i>
+            <h3 class="mt-3">Your cart is empty</h3>
+            <p class="text-muted">Add some products to get started!</p>
+            <a href="/Product" class="btn btn-primary">
+                <i class="bi bi-shop"></i> Start Shopping
+            </a>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // VULNERABLE: No CSRF token in AJAX requests
+        function updateItem(cartItemId) {
+            var quantity = $('#quantity-' + cartItemId).val();
+            var price = $('#price-' + cartItemId).val();
+
+            $.post('/Cart/UpdateQuantity', {
+                cartItemId: cartItemId,
+                quantity: quantity,
+                price: price
+            }, function(response) {
+                if (response.success) {
+                    $('#total-' + cartItemId).text('$' + response.itemTotal.toFixed(2));
+                    recalculateCart();
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        function removeItem(cartItemId) {
+            if (confirm('Remove this item from cart?')) {
+                $.post('/Cart/RemoveItem', {
+                    cartItemId: cartItemId
+                }, function(response) {
+                    if (response.success) {
+                        $('#cart-item-' + cartItemId).fadeOut(300, function() {
+                            $(this).remove();
+                            recalculateCart();
+                        });
+                    } else {
+                        alert('Error: ' + response.error);
+                    }
+                });
+            }
+        }
+
+        function clearCart(userId) {
+            if (confirm('Clear entire cart?')) {
+                $.post('/Cart/ClearCart', {
+                    userId: userId
+                }, function(response) {
+                    if (response.success) {
+                        location.reload();
+                    } else {
+                        alert('Error: ' + response.error);
+                    }
+                });
+            }
+        }
+
+        function saveForLater(cartItemId) {
+            $.post('/Cart/SaveForLater', {
+                cartItemId: cartItemId
+            }, function(response) {
+                if (response.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        function applyCoupon() {
+            var couponCode = $('#couponCode').val();
+            var cartTotal = parseFloat($('#subtotal').text().replace('$', ''));
+
+            $.post('/Cart/ApplyCoupon', {
+                couponCode: couponCode,
+                cartTotal: cartTotal,
+                userId: @ViewBag.UserId
+            }, function(response) {
+                if (response.success) {
+                    $('#coupon-result').html('<div class="alert alert-success">' + response.message + '</div>');
+                    $('#discount').text('$' + response.discount.toFixed(2));
+                    $('#discount-row').show();
+                    recalculateCart(response.discount);
+                } else {
+                    $('#coupon-result').html('<div class="alert alert-danger">' + response.error + '</div>');
+                }
+            });
+        }
+
+        function recalculateCart(discount = 0) {
+            var subtotal = 0;
+
+            $('[id^="total-"]').each(function() {
+                var total = parseFloat($(this).text().replace('$', ''));
+                if (!isNaN(total)) {
+                    subtotal += total;
+                }
+            });
+
+            var tax = subtotal * 0.08;
+            var shipping = subtotal > 50 ? 0 : 9.99;
+            var total = subtotal + tax + shipping - discount;
+
+            $('#subtotal').text('$' + subtotal.toFixed(2));
+            $('#tax').text('$' + tax.toFixed(2));
+            $('#shipping').text('$' + shipping.toFixed(2));
+            $('#total').text('$' + total.toFixed(2));
+        }
+
+        function shareCart() {
+            var userId = @ViewBag.UserId;
+            window.open('/Cart/Share?userId=' + userId, '_blank');
+        }
+
+        // VULNERABLE: Client can override total
+        function overrideTotal() {
+            var newTotal = $('#override-total').val();
+            if (newTotal) {
+                $('#total').text('$' + parseFloat(newTotal).toFixed(2));
+                alert('Total overridden to $' + newTotal);
+            }
+        }
+
+        // VULNERABLE: Can access other users' carts via URL parameter
+        $(document).ready(function() {
+            var urlParams = new URLSearchParams(window.location.search);
+            var targetUserId = urlParams.get('userId');
+
+            if (targetUserId) {
+                console.log('Viewing cart for user: ' + targetUserId);
+            }
+        });
+    </script>
+}

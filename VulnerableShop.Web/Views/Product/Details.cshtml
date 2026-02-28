@@ -1,0 +1,364 @@
+@model Product
+
+@{
+    ViewData["Title"] = Model?.Name ?? "Product Details";
+}
+
+<div class="container my-5">
+    @if (Model != null)
+    {
+        <div class="row">
+            <div class="col-md-6">
+                <img src="@(string.IsNullOrEmpty(Model.ImageUrl) ? "https://via.placeholder.com/600x400" : Model.ImageUrl)"
+                     class="img-fluid rounded" alt="@Model.Name">
+
+                @if (Model.AdditionalImages != null && Model.AdditionalImages.Any())
+                {
+                    <div class="row mt-3">
+                        @foreach (var img in Model.AdditionalImages)
+                        {
+                            <div class="col-3">
+                                <img src="@img" class="img-thumbnail" alt="Additional">
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="col-md-6">
+                <!-- VULNERABLE: Stored XSS in product name and description -->
+                <h2>@Html.Raw(Model.Name)</h2>
+
+                <div class="mb-3">
+                    <span class="text-warning">
+                        @for (int i = 0; i < (int)Model.AverageRating; i++)
+                        {
+                            <i class="bi bi-star-fill"></i>
+                        }
+                    </span>
+                    <span class="text-muted">(@Model.TotalReviews reviews)</span>
+                </div>
+
+                @if (Model.DiscountPercentage > 0)
+                {
+                    <h4 class="text-muted">
+                        <del>$@Model.OriginalPrice</del>
+                        <span class="badge bg-danger ms-2">-@Model.DiscountPercentage% OFF</span>
+                    </h4>
+                }
+
+                <h3 class="text-primary mb-4">$@Model.Price</h3>
+
+                <!-- VULNERABLE: XSS in description -->
+                <div class="mb-4">
+                    <h5>Description</h5>
+                    <p>@Html.Raw(Model.Description)</p>
+                    <p>@Html.Raw(Model.LongDescription)</p>
+                </div>
+
+                <!-- Product Details -->
+                <div class="mb-4">
+                    <h5>Product Details</h5>
+                    <table class="table table-sm">
+                        <tr>
+                            <th width="30%">Brand:</th>
+                            <td>@Html.Raw(Model.Brand)</td>
+                        </tr>
+                        <tr>
+                            <th>SKU:</th>
+                            <td>@Model.SKU</td>
+                        </tr>
+                        <tr>
+                            <th>Stock:</th>
+                            <td>
+                                @if (Model.StockQuantity > 0)
+                                {
+                                    <span class="badge bg-success">In Stock (@Model.StockQuantity available)</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Out of Stock</span>
+                                }
+                            </td>
+                        </tr>
+                        <!-- VULNERABLE: Exposing cost price -->
+                        <tr>
+                            <th>Cost Price:</th>
+                            <td class="text-muted">$@Model.CostPrice</td>
+                        </tr>
+                        <tr>
+                            <th>Wholesale Price:</th>
+                            <td class="text-muted">$@Model.WholesalePrice</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <!-- Add to Cart Form -->
+                <!-- VULNERABLE: No CSRF protection -->
+                <form id="addToCartForm" class="mb-4">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Quantity</label>
+                            <input type="number" class="form-control" id="quantity" value="1" min="1">
+                        </div>
+                        <div class="col-md-4">
+                            <!-- VULNERABLE: Client can set price -->
+                            <label class="form-label">Price</label>
+                            <input type="number" class="form-control" id="price" value="@Model.Price" step="0.01">
+                        </div>
+                        <div class="col-md-4">
+                            <!-- VULNERABLE: Client can set discount -->
+                            <label class="form-label">Discount</label>
+                            <input type="number" class="form-control" id="discount" value="0" step="0.01">
+                        </div>
+                        <div class="col-md-12">
+                            <button type="button" class="btn btn-success btn-lg w-100" onclick="addToCart()">
+                                <i class="bi bi-cart-plus"></i> Add to Cart
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-primary" onclick="addToWishlist(@Model.Id)">
+                        <i class="bi bi-heart"></i> Add to Wishlist
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="shareProduct()">
+                        <i class="bi bi-share"></i> Share
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reviews Section -->
+        <div class="row mt-5">
+            <div class="col-md-12">
+                <h3 class="mb-4">Customer Reviews</h3>
+
+                <!-- Review Form -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5>Write a Review</h5>
+                        <!-- VULNERABLE: No CSRF protection -->
+                        <form method="post" action="/Product/SubmitReview" id="reviewForm">
+                            <input type="hidden" name="productId" value="@Model.Id">
+
+                            <div class="mb-3">
+                                <label class="form-label">Rating</label>
+                                <select class="form-control" name="rating" required>
+                                    <option value="5">5 Stars</option>
+                                    <option value="4">4 Stars</option>
+                                    <option value="3">3 Stars</option>
+                                    <option value="2">2 Stars</option>
+                                    <option value="1">1 Star</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Review Title</label>
+                                <!-- VULNERABLE: XSS - no input sanitization -->
+                                <input type="text" class="form-control" name="title" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Your Review</label>
+                                <textarea class="form-control" name="comment" rows="4" required></textarea>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Pros</label>
+                                    <textarea class="form-control" name="pros" rows="2"></textarea>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Cons</label>
+                                    <textarea class="form-control" name="cons" rows="2"></textarea>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Your Name</label>
+                                    <input type="text" class="form-control" name="reviewerName" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Your Email</label>
+                                    <input type="email" class="form-control" name="reviewerEmail" required>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-send"></i> Submit Review
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Reviews List -->
+                @if (ViewBag.Reviews != null && ((List<Review>)ViewBag.Reviews).Any())
+                {
+                    @foreach (var review in (List<Review>)ViewBag.Reviews)
+                    {
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <!-- VULNERABLE: Stored XSS -->
+                                        <h5>@Html.Raw(review.Title)</h5>
+                                        <p class="text-muted mb-2">
+                                            By @Html.Raw(review.ReviewerName) on @review.CreatedAt.ToString("MMM dd, yyyy")
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <span class="text-warning">
+                                            @for (int i = 0; i < review.Rating; i++)
+                                            {
+                                                <i class="bi bi-star-fill"></i>
+                                            }
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- VULNERABLE: Stored XSS in review content -->
+                                <p>@Html.Raw(review.Comment)</p>
+
+                                @if (!string.IsNullOrEmpty(review.Pros))
+                                {
+                                    <p><strong>Pros:</strong> @Html.Raw(review.Pros)</p>
+                                }
+
+                                @if (!string.IsNullOrEmpty(review.Cons))
+                                {
+                                    <p><strong>Cons:</strong> @Html.Raw(review.Cons)</p>
+                                }
+
+                                <div class="mt-3">
+                                    <!-- VULNERABLE: No authorization check -->
+                                    <button class="btn btn-sm btn-outline-primary" onclick="voteReview(@review.Id, 'helpful')">
+                                        <i class="bi bi-hand-thumbs-up"></i> Helpful (@review.HelpfulVotes)
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-secondary" onclick="voteReview(@review.Id, 'unhelpful')">
+                                        <i class="bi bi-hand-thumbs-down"></i> Not Helpful (@review.UnhelpfulVotes)
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteReview(@review.Id)">
+                                        <i class="bi bi-trash"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Related Products -->
+        @if (ViewBag.RelatedProducts != null && ((List<Product>)ViewBag.RelatedProducts).Any())
+        {
+            <div class="row mt-5">
+                <div class="col-md-12">
+                    <h3 class="mb-4">Related Products</h3>
+                    <div class="row">
+                        @foreach (var relatedProduct in (List<Product>)ViewBag.RelatedProducts)
+                        {
+                            <div class="col-md-3 mb-3">
+                                <div class="card product-card">
+                                    <img src="@(string.IsNullOrEmpty(relatedProduct.ImageUrl) ? "https://via.placeholder.com/200" : relatedProduct.ImageUrl)"
+                                         class="card-img-top" alt="Product">
+                                    <div class="card-body">
+                                        <h6>@Html.Raw(relatedProduct.Name)</h6>
+                                        <p class="text-primary fw-bold">$@relatedProduct.Price</p>
+                                        <a href="/Product/Details?id=@relatedProduct.Id" class="btn btn-primary btn-sm w-100">
+                                            View Details
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // VULNERABLE: No CSRF protection
+        function addToCart() {
+            var userId = localStorage.getItem('currentUser') ?
+                JSON.parse(localStorage.getItem('currentUser')).id : 0;
+
+            var productId = @Model.Id;
+            var quantity = $('#quantity').val();
+            var price = $('#price').val();
+            var discount = $('#discount').val();
+
+            $.post('/Cart/AddToCart', {
+                productId: productId,
+                quantity: quantity,
+                price: price,
+                discount: discount,
+                userId: userId
+            }, function(response) {
+                if (response.success) {
+                    alert('Product added to cart!');
+                    $('#cart-count').text(response.cartCount);
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        function addToWishlist(productId) {
+            var userId = localStorage.getItem('currentUser') ?
+                JSON.parse(localStorage.getItem('currentUser')).id : 0;
+
+            $.post('/Product/AddToWishlist', {
+                productId: productId,
+                userId: userId
+            }, function(response) {
+                if (response.success) {
+                    alert('Added to wishlist!');
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        function voteReview(reviewId, voteType) {
+            $.post('/Product/VoteReview', {
+                reviewId: reviewId,
+                voteType: voteType
+            }, function(response) {
+                if (response.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        function deleteReview(reviewId) {
+            if (confirm('Delete this review?')) {
+                location.href = '/Product/DeleteReview?id=' + reviewId + '&productId=@Model.Id';
+            }
+        }
+
+        function shareProduct() {
+            // VULNERABLE: XSS via URL
+            var url = window.location.href;
+            var shareUrl = '/Home/Redirect?url=' + encodeURIComponent(url);
+            prompt('Share this link:', url);
+        }
+
+        // VULNERABLE: DOM-based XSS via URL parameter
+        $(document).ready(function() {
+            var urlParams = new URLSearchParams(window.location.search);
+            var ref = urlParams.get('ref');
+
+            if (ref) {
+                $('body').prepend('<div class="alert alert-info container mt-3">Referred by: ' + ref + '</div>');
+            }
+        });
+    </script>
+}

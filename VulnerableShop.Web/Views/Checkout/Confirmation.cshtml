@@ -1,0 +1,124 @@
+@model Order
+
+@{
+    ViewData["Title"] = "Order Confirmation";
+}
+
+<div class="container my-5">
+    <div class="text-center mb-5">
+        <i class="bi bi-check-circle-fill text-success" style="font-size: 5rem;"></i>
+        <h2 class="mt-3">Order Placed Successfully!</h2>
+        <p class="lead">Thank you for your purchase.</p>
+    </div>
+
+    @if (Model != null)
+    {
+        <div class="row">
+            <div class="col-md-8 offset-md-2">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">Order Details</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- VULNERABLE: Exposing order details without authorization -->
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <strong>Order Number:</strong>
+                            </div>
+                            <div class="col-6">
+                                @Model.OrderNumber
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <strong>Order Date:</strong>
+                            </div>
+                            <div class="col-6">
+                                @Model.OrderDate.ToString("MMM dd, yyyy HH:mm")
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <strong>Order ID:</strong>
+                            </div>
+                            <div class="col-6">
+                                <!-- VULNERABLE: Exposing sequential order ID -->
+                                @Model.Id
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <strong>Total Amount:</strong>
+                            </div>
+                            <div class="col-6 text-success">
+                                <h4>$@Model.TotalAmount.ToString("F2")</h4>
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <h6 class="mb-3">Order Items</h6>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Quantity</th>
+                                    <th>Price</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.OrderItems)
+                                {
+                                    <tr>
+                                        <td>@Html.Raw(item.ProductName)</td>
+                                        <td>@item.Quantity</td>
+                                        <td>$@item.UnitPrice</td>
+                                        <td>$@item.TotalPrice</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+
+                        <hr>
+
+                        <h6 class="mb-3">Shipping Information</h6>
+                        <address>
+                            @Model.ShippingFirstName @Model.ShippingLastName<br>
+                            @Model.ShippingAddress<br>
+                            @Model.ShippingCity, @Model.ShippingState @Model.ShippingZipCode<br>
+                            @Model.ShippingCountry<br>
+                            Phone: @Model.ShippingPhone<br>
+                            Email: @Model.ShippingEmail
+                        </address>
+
+                        <!-- VULNERABLE: Exposing all order data -->
+                        <div class="mt-4">
+                            <a href="/Checkout/Invoice?orderId=@Model.Id" class="btn btn-primary" target="_blank">
+                                <i class="bi bi-file-pdf"></i> View Invoice
+                            </a>
+                            <a href="/" class="btn btn-outline-secondary">
+                                <i class="bi bi-house"></i> Continue Shopping
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VULNERABLE: Sequential order ID vulnerability hint -->
+                <div class="card mt-3">
+                    <div class="card-body bg-light">
+                        <h6 class="text-danger">Vulnerability Hint:</h6>
+                        <small class="text-muted">
+                            Try accessing other orders by changing the orderId parameter:<br>
+                            <code>/Checkout/Confirmation?orderId=@(Model.Id - 1)</code> or
+                            <code>/Checkout/Confirmation?orderId=@(Model.Id + 1)</code>
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

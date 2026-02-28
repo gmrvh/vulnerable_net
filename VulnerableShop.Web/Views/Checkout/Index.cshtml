@@ -1,0 +1,329 @@
+@{
+    ViewData["Title"] = "Checkout";
+}
+
+<div class="container my-5">
+    <h2 class="mb-4">
+        <i class="bi bi-credit-card"></i> Checkout
+    </h2>
+
+    <!-- VULNERABLE: No CSRF token -->
+    <form method="post" action="/Checkout/ProcessOrder" id="checkoutForm">
+        <input type="hidden" name="userId" value="@ViewBag.User?.Id">
+
+        <!-- VULNERABLE: Hidden fields with prices that can be manipulated -->
+        <input type="hidden" name="subtotal" id="subtotal" value="@ViewBag.Subtotal">
+        <input type="hidden" name="tax" id="tax" value="@ViewBag.Tax">
+        <input type="hidden" name="shipping" id="shipping" value="@ViewBag.Shipping">
+        <input type="hidden" name="discount" id="discount" value="0">
+        <input type="hidden" name="total" id="total" value="@ViewBag.Total">
+
+        <div class="row">
+            <div class="col-md-8">
+                <!-- Shipping Information -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-truck"></i> Shipping Information
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">First Name *</label>
+                                <input type="text" class="form-control" name="shippingFirstName"
+                                       value="@ViewBag.User?.FirstName" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Last Name *</label>
+                                <input type="text" class="form-control" name="shippingLastName"
+                                       value="@ViewBag.User?.LastName" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email *</label>
+                                <input type="email" class="form-control" name="shippingEmail"
+                                       value="@ViewBag.User?.Email" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Phone *</label>
+                                <input type="tel" class="form-control" name="shippingPhone"
+                                       value="@ViewBag.User?.PhoneNumber" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Address *</label>
+                            <input type="text" class="form-control" name="shippingAddress"
+                                   value="@ViewBag.User?.Address" required>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">City *</label>
+                                <input type="text" class="form-control" name="shippingCity"
+                                       value="@ViewBag.User?.City" required>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">State *</label>
+                                <input type="text" class="form-control" name="shippingState"
+                                       value="@ViewBag.User?.State" required>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">ZIP Code *</label>
+                                <input type="text" class="form-control" name="shippingZipCode"
+                                       value="@ViewBag.User?.ZipCode" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Country *</label>
+                            <input type="text" class="form-control" name="shippingCountry"
+                                   value="@ViewBag.User?.Country" required>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Billing Information -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-receipt"></i> Billing Information
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="sameAsBilling"
+                                   name="sameAsBilling" checked onchange="toggleBilling()">
+                            <label class="form-check-label" for="sameAsBilling">
+                                Same as shipping address
+                            </label>
+                        </div>
+
+                        <div id="billingFields" style="display: none;">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">First Name</label>
+                                    <input type="text" class="form-control" name="billingFirstName">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Last Name</label>
+                                    <input type="text" class="form-control" name="billingLastName">
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Address</label>
+                                <input type="text" class="form-control" name="billingAddress">
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">City</label>
+                                    <input type="text" class="form-control" name="billingCity">
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label">State</label>
+                                    <input type="text" class="form-control" name="billingState">
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label">ZIP Code</label>
+                                    <input type="text" class="form-control" name="billingZipCode">
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Country</label>
+                                <input type="text" class="form-control" name="billingCountry">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Payment Information -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-credit-card"></i> Payment Information
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">Payment Method *</label>
+                            <select class="form-control" name="paymentMethod" id="paymentMethod"
+                                    onchange="togglePaymentFields()" required>
+                                <option value="CreditCard">Credit Card</option>
+                                <option value="PayPal">PayPal</option>
+                                <option value="BankTransfer">Bank Transfer</option>
+                                <option value="Cash">Cash on Delivery</option>
+                            </select>
+                        </div>
+
+                        <div id="creditCardFields">
+                            <!-- VULNERABLE: Storing credit card details -->
+                            <div class="mb-3">
+                                <label class="form-label">Card Number *</label>
+                                <input type="text" class="form-control" name="cardNumber"
+                                       placeholder="1234 5678 9012 3456">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Cardholder Name *</label>
+                                <input type="text" class="form-control" name="cardholderName">
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">Expiry Month *</label>
+                                    <input type="text" class="form-control" name="expiryMonth" placeholder="MM">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">Expiry Year *</label>
+                                    <input type="text" class="form-control" name="expiryYear" placeholder="YYYY">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">CVV *</label>
+                                    <!-- VULNERABLE: Storing CVV -->
+                                    <input type="text" class="form-control" name="cvv" placeholder="123">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Order Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Subtotal:</span>
+                            <span id="display-subtotal">$@ViewBag.Subtotal.ToString("F2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Tax:</span>
+                            <span id="display-tax">$@ViewBag.Tax.ToString("F2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Shipping:</span>
+                            <span id="display-shipping">$@ViewBag.Shipping.ToString("F2")</span>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between mb-3">
+                            <strong>Total:</strong>
+                            <strong class="text-primary fs-4" id="display-total">$@ViewBag.Total.ToString("F2")</strong>
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100 btn-lg">
+                            <i class="bi bi-check-circle"></i> Place Order
+                        </button>
+                    </div>
+                </div>
+
+                <!-- VULNERABLE: Price manipulation panel -->
+                <div class="card">
+                    <div class="card-header bg-danger text-white">
+                        <h6 class="mb-0">Price Manipulation (Vulnerable)</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <label class="form-label">Subtotal:</label>
+                            <input type="number" class="form-control form-control-sm"
+                                   id="edit-subtotal" value="@ViewBag.Subtotal" step="0.01">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Tax:</label>
+                            <input type="number" class="form-control form-control-sm"
+                                   id="edit-tax" value="@ViewBag.Tax" step="0.01">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Shipping:</label>
+                            <input type="number" class="form-control form-control-sm"
+                                   id="edit-shipping" value="@ViewBag.Shipping" step="0.01">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Total:</label>
+                            <input type="number" class="form-control form-control-sm"
+                                   id="edit-total" value="@ViewBag.Total" step="0.01">
+                        </div>
+                        <button class="btn btn-sm btn-danger w-100" onclick="applyPriceChanges(); return false;">
+                            Apply Changes
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleBilling() {
+            var checkbox = $('#sameAsBilling');
+            var fields = $('#billingFields');
+
+            if (checkbox.is(':checked')) {
+                fields.hide();
+            } else {
+                fields.show();
+            }
+        }
+
+        function togglePaymentFields() {
+            var method = $('#paymentMethod').val();
+            var creditFields = $('#creditCardFields');
+
+            if (method === 'CreditCard') {
+                creditFields.show();
+            } else {
+                creditFields.hide();
+            }
+        }
+
+        // VULNERABLE: Client can manipulate all prices
+        function applyPriceChanges() {
+            var subtotal = parseFloat($('#edit-subtotal').val());
+            var tax = parseFloat($('#edit-tax').val());
+            var shipping = parseFloat($('#edit-shipping').val());
+            var total = parseFloat($('#edit-total').val());
+
+            $('#subtotal').val(subtotal);
+            $('#tax').val(tax);
+            $('#shipping').val(shipping);
+            $('#total').val(total);
+
+            $('#display-subtotal').text('$' + subtotal.toFixed(2));
+            $('#display-tax').text('$' + tax.toFixed(2));
+            $('#display-shipping').text('$' + shipping.toFixed(2));
+            $('#display-total').text('$' + total.toFixed(2));
+
+            alert('Prices updated! You can now checkout with manipulated prices.');
+        }
+
+        // VULNERABLE: Client-side only validation
+        $('#checkoutForm').on('submit', function(e) {
+            // Weak validation that can be bypassed
+            console.log('Submitting order with values:', {
+                subtotal: $('#subtotal').val(),
+                tax: $('#tax').val(),
+                shipping: $('#shipping').val(),
+                total: $('#total').val()
+            });
+
+            return true;
+        });
+
+        // VULNERABLE: Logging payment details
+        $('[name="cardNumber"]').on('change', function() {
+            console.log('Card number:', $(this).val());
+        });
+
+        $('[name="cvv"]').on('change', function() {
+            console.log('CVV:', $(this).val());
+        });
+    </script>
+}

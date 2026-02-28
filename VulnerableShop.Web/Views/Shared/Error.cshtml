@@ -1,0 +1,51 @@
+@{
+    ViewData["Title"] = "Error";
+}
+
+<div class="container my-5">
+    <div class="text-center">
+        <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 5rem;"></i>
+        <h1 class="mt-3">Error</h1>
+
+        <!-- VULNERABLE: Exposing error details -->
+        @if (!string.IsNullOrEmpty(ViewBag.ErrorMessage as string))
+        {
+            <div class="alert alert-danger mt-4">
+                <h4>Error Message:</h4>
+                <pre>@Html.Raw(ViewBag.ErrorMessage)</pre>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(ViewBag.StackTrace as string))
+        {
+            <div class="alert alert-warning mt-4">
+                <h4>Stack Trace:</h4>
+                <pre class="text-start">@Html.Raw(ViewBag.StackTrace)</pre>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(ViewBag.InnerException as string))
+        {
+            <div class="alert alert-info mt-4">
+                <h4>Inner Exception:</h4>
+                <pre>@Html.Raw(ViewBag.InnerException)</pre>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(ViewBag.Error as string))
+        {
+            <div class="alert alert-danger mt-4">
+                @Html.Raw(ViewBag.Error)
+            </div>
+        }
+
+        <div class="mt-4">
+            <a href="/" class="btn btn-primary">
+                <i class="bi bi-house"></i> Go Home
+            </a>
+            <a href="javascript:history.back()" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> Go Back
+            </a>
+        </div>
+    </div>
+</div>

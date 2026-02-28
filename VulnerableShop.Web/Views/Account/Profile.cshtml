@@ -1,0 +1,169 @@
+@model User
+
+@{
+    ViewData["Title"] = "User Profile";
+}
+
+<div class="container my-5">
+    <h2 class="mb-4">
+        <i class="bi bi-person-circle"></i> User Profile
+    </h2>
+
+    @if (Model != null)
+    {
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <img src="@(string.IsNullOrEmpty(Model.ProfilePicture) ? "https://via.placeholder.com/150" : Model.ProfilePicture)"
+                             class="rounded-circle mb-3" width="150" height="150" alt="Profile">
+                        <!-- VULNERABLE: XSS in username -->
+                        <h4>@Html.Raw(Model.Username)</h4>
+                        <p class="text-muted">@Model.Email</p>
+                        <span class="badge bg-@(Model.IsAdmin ? "danger" : "primary")">
+                            @Model.Role
+                        </span>
+                    </div>
+                </div>
+
+                <!-- VULNERABLE: Exposing sensitive data -->
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h6 class="mb-0">Account Info</h6>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>User ID:</strong> @Model.Id</p>
+                        <p><strong>API Key:</strong><br><code>@Model.ApiKey</code></p>
+                        <p><strong>Account Balance:</strong> $@Model.AccountBalance</p>
+                        <p><strong>Member Since:</strong> @Model.CreatedAt.ToString("MMM dd, yyyy")</p>
+                        <p><strong>Last Login:</strong> @Model.LastLogin.ToString("MMM dd, yyyy HH:mm")</p>
+                        <!-- VULNERABLE: Exposing password -->
+                        <p><strong>Password:</strong> <code>@Model.Password</code></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <!-- Profile Edit Form -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">Edit Profile</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- VULNERABLE: No CSRF protection -->
+                        <form method="post" action="/Account/UpdateProfile">
+                            <input type="hidden" name="id" value="@Model.Id">
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">First Name</label>
+                                    <input type="text" class="form-control" name="firstName" value="@Model.FirstName">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Last Name</label>
+                                    <input type="text" class="form-control" name="lastName" value="@Model.LastName">
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" class="form-control" name="email" value="@Model.Email">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Phone</label>
+                                <input type="tel" class="form-control" name="phone" value="@Model.PhoneNumber">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Address</label>
+                                <input type="text" class="form-control" name="address" value="@Model.Address">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Bio</label>
+                                <!-- VULNERABLE: Stored XSS -->
+                                <textarea class="form-control" name="bio" rows="3">@Model.Bio</textarea>
+                            </div>
+
+                            <!-- VULNERABLE: Hidden fields for privilege escalation -->
+                            <div class="collapse" id="advancedFields">
+                                <div class="card card-body bg-warning mb-3">
+                                    <h6>Privilege Escalation Fields</h6>
+                                    <div class="mb-2">
+                                        <label class="form-label">Role</label>
+                                        <input type="text" class="form-control" name="role" value="@Model.Role">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Is Admin</label>
+                                        <select class="form-control" name="isAdmin">
+                                            <option value="false" selected="@(!Model.IsAdmin)">False</option>
+                                            <option value="true" selected="@Model.IsAdmin">True</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Account Balance</label>
+                                        <input type="number" class="form-control" name="accountBalance"
+                                               value="@Model.AccountBalance" step="0.01">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save"></i> Update Profile
+                            </button>
+
+                            <button type="button" class="btn btn-outline-warning"
+                                    data-bs-toggle="collapse" data-bs-target="#advancedFields">
+                                Toggle Advanced Fields
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Change Password -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">Change Password</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="post" action="/Account/ChangePassword">
+                            <div class="mb-3">
+                                <label class="form-label">Old Password</label>
+                                <input type="password" class="form-control" name="oldPassword">
+                                <!-- VULNERABLE: Hint -->
+                                <small class="text-muted">Current: @Model.Password</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">New Password</label>
+                                <input type="password" class="form-control" name="newPassword">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Confirm Password</label>
+                                <input type="password" class="form-control" name="confirmPassword">
+                            </div>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-key"></i> Change Password
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // VULNERABLE: Can manipulate user ID to edit other profiles
+        $(document).ready(function() {
+            var urlParams = new URLSearchParams(window.location.search);
+            var userId = urlParams.get('userId');
+
+            if (userId) {
+                $('[name="id"]').val(userId);
+                console.log('Editing profile for user ID: ' + userId);
+            }
+        });
+    </script>
+}

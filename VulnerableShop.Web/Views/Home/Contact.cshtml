@@ -1,0 +1,66 @@
+@{
+    ViewData["Title"] = "Contact Us";
+}
+
+<div class="container my-5">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <h2 class="mb-4">
+                <i class="bi bi-envelope"></i> Contact Us
+            </h2>
+
+            <div class="card">
+                <div class="card-body">
+                    <!-- VULNERABLE: No CSRF protection -->
+                    <form method="post" action="/Home/ContactForm">
+                        <div class="mb-3">
+                            <label class="form-label">Your Name *</label>
+                            <input type="text" class="form-control" name="name" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Your Email *</label>
+                            <input type="email" class="form-control" name="email" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Message *</label>
+                            <!-- VULNERABLE: XSS in message -->
+                            <textarea class="form-control" name="message" rows="5" required></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Rating</label>
+                            <select class="form-control" name="rating">
+                                <option value="5">5 Stars</option>
+                                <option value="4">4 Stars</option>
+                                <option value="3">3 Stars</option>
+                                <option value="2">2 Stars</option>
+                                <option value="1">1 Star</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send"></i> Send Message
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Contact Information</h5>
+                </div>
+                <div class="card-body">
+                    <p><i class="bi bi-envelope"></i> Email: @ViewBag.ContactEmail</p>
+                    <p><i class="bi bi-telephone"></i> Phone: @ViewBag.Phone</p>
+                    <p><i class="bi bi-geo-alt"></i> Address: 123 Vulnerable St, Insecure City, VC 12345</p>
+
+                    <!-- VULNERABLE: Exposing sensitive info in HTML comments -->
+                    <!-- Internal database: Server=internal-db-01;Database=VulnerableShop;User=dbadmin;Password=DbP@ss123 -->
+                    <!-- Support email password: Support@2024! -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

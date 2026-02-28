@@ -1,0 +1,214 @@
+@{
+    ViewData["Title"] = "Home";
+}
+
+<!-- VULNERABLE: XSS in welcome message -->
+@if (!string.IsNullOrEmpty(ViewBag.WelcomeMessage as string))
+{
+    <div class="container mt-4">
+        <div class="alert alert-success">
+            @Html.Raw(ViewBag.WelcomeMessage)
+        </div>
+    </div>
+}
+
+<!-- Hero Section -->
+<div class="bg-light py-5">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6">
+                <h1 class="display-4 fw-bold">Welcome to VulnerableShop</h1>
+                <p class="lead">Discover amazing products at unbeatable prices!</p>
+                <!-- VULNERABLE: XSS in search term display -->
+                @if (!string.IsNullOrEmpty(ViewBag.SearchTerm as string))
+                {
+                    <div class="alert alert-info">
+                        <h5>Search Results for: @Html.Raw(ViewBag.SearchTerm)</h5>
+                        <p>@Html.Raw(ViewBag.SearchMessage)</p>
+                    </div>
+
+                    @if (ViewBag.SearchResults != null)
+                    {
+                        <div class="row">
+                            @foreach (var product in (List<Product>)ViewBag.SearchResults)
+                            {
+                                <div class="col-md-6 mb-3">
+                                    <div class="card product-card">
+                                        <div class="card-body">
+                                            <!-- VULNERABLE: Stored XSS from product name -->
+                                            <h5 class="card-title">@Html.Raw(product.Name)</h5>
+                                            <p class="card-text">@Html.Raw(product.ShortDescription)</p>
+                                            <p class="text-primary fw-bold">$@product.Price</p>
+                                            <a href="/Product/Details?id=@product.Id" class="btn btn-primary btn-sm">View Details</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <a href="/Product" class="btn btn-primary btn-lg">Shop Now</a>
+                    <a href="/Home/Offers" class="btn btn-outline-secondary btn-lg">View Offers</a>
+                }
+            </div>
+            <div class="col-lg-6">
+                <img src="https://via.placeholder.com/600x400/667eea/ffffff?text=VulnerableShop"
+                     class="img-fluid rounded" alt="Hero">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Featured Categories -->
+<div class="container my-5">
+    <h2 class="text-center mb-4">Shop by Category</h2>
+    <div class="row">
+        @if (ViewBag.Categories != null)
+        {
+            @foreach (var category in (List<Category>)ViewBag.Categories)
+            {
+                <div class="col-md-3 mb-4">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <i class="bi bi-@(category.IconClass ?? "tag") fs-1 text-primary"></i>
+                            <!-- VULNERABLE: XSS in category name -->
+                            <h5 class="card-title mt-3">@Html.Raw(category.Name)</h5>
+                            <p class="card-text">@Html.Raw(category.Description)</p>
+                            <a href="/Product?category=@category.Id" class="btn btn-outline-primary btn-sm">Browse</a>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<!-- Featured Products -->
+<div class="container my-5">
+    <h2 class="text-center mb-4">Featured Products</h2>
+    <div class="row">
+        @if (ViewBag.FeaturedProducts != null)
+        {
+            @foreach (var product in (List<Product>)ViewBag.FeaturedProducts)
+            {
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
+                    <div class="card product-card h-100">
+                        <img src="@(string.IsNullOrEmpty(product.ImageUrl) ? "https://via.placeholder.com/300x200/667eea/ffffff?text=Product" : product.ImageUrl)"
+                             class="card-img-top" alt="@product.Name">
+                        <div class="card-body">
+                            <!-- VULNERABLE: Stored XSS -->
+                            <h5 class="card-title">@Html.Raw(product.Name)</h5>
+                            <p class="card-text">@Html.Raw(product.ShortDescription)</p>
+
+                            @if (product.DiscountPercentage > 0)
+                            {
+                                <p class="text-muted">
+                                    <del>$@product.OriginalPrice</del>
+                                    <span class="badge bg-danger">-@product.DiscountPercentage%</span>
+                                </p>
+                            }
+
+                            <p class="text-primary fw-bold fs-5">$@product.Price</p>
+
+                            <div class="d-flex justify-content-between align-items-center">
+                                <a href="/Product/Details?id=@product.Id" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                                <!-- VULNERABLE: No CSRF token -->
+                                <button class="btn btn-success btn-sm" onclick="addToCart(@product.Id)">
+                                    <i class="bi bi-cart-plus"></i> Add
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="bg-light py-5">
+    <div class="container">
+        <div class="row text-center">
+            <div class="col-md-3">
+                <i class="bi bi-truck fs-1 text-primary"></i>
+                <h5 class="mt-3">Free Shipping</h5>
+                <p>On orders over $50</p>
+            </div>
+            <div class="col-md-3">
+                <i class="bi bi-shield-check fs-1 text-primary"></i>
+                <h5 class="mt-3">Secure Payment</h5>
+                <p>100% secure transactions</p>
+            </div>
+            <div class="col-md-3">
+                <i class="bi bi-arrow-clockwise fs-1 text-primary"></i>
+                <h5 class="mt-3">Easy Returns</h5>
+                <p>30-day return policy</p>
+            </div>
+            <div class="col-md-3">
+                <i class="bi bi-headset fs-1 text-primary"></i>
+                <h5 class="mt-3">24/7 Support</h5>
+                <p>Dedicated support team</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // VULNERABLE: No CSRF protection in AJAX
+        function addToCart(productId) {
+            var userId = localStorage.getItem('currentUser') ? JSON.parse(localStorage.getItem('currentUser')).id : 0;
+
+            // VULNERABLE: Client can manipulate price
+            var price = prompt("Enter price:", "0.01");
+            var discount = prompt("Enter discount:", "0");
+
+            $.post('/Cart/AddToCart', {
+                productId: productId,
+                quantity: 1,
+                price: price,
+                discount: discount,
+                userId: userId
+            }, function(response) {
+                if (response.success) {
+                    alert('Product added to cart!');
+                    $('#cart-count').text(response.cartCount);
+                } else {
+                    alert('Error: ' + response.error);
+                }
+            });
+        }
+
+        // VULNERABLE: DOM-based XSS - reading from URL hash
+        $(document).ready(function() {
+            if (window.location.hash) {
+                var promo = window.location.hash.substring(1);
+                // VULNERABLE: Using innerHTML
+                $('body').prepend('<div class="alert alert-warning container mt-3">' + promo + '</div>');
+            }
+
+            // VULNERABLE: Reading cookie without httpOnly protection
+            var discountCookie = getCookie('discount');
+            if (discountCookie) {
+                console.log('Discount available: ' + discountCookie);
+            }
+        });
+
+        function getCookie(name) {
+            var value = "; " + document.cookie;
+            var parts = value.split("; " + name + "=");
+            if (parts.length == 2) return parts.pop().split(";").shift();
+        }
+
+        // VULNERABLE: Reflected XSS via URL parameter
+        var urlParams = new URLSearchParams(window.location.search);
+        var banner = urlParams.get('banner');
+        if (banner) {
+            document.write('<div class="alert alert-info container mt-3">' + banner + '</div>');
+        }
+    </script>
+}
