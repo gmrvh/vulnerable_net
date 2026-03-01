@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  # VulnerableShop Web Application
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vulnerableshop_web
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=db;Database=VulnerableShop;User=sa;Password=VulnShop2024!;TrustServerCertificate=True;MultipleActiveResultSets=true
+    ports:
+      - "8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - vulnerable_network
+    volumes:
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+  # SQL Server Database
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: vulnerableshop_db
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=VulnShop2024!
+      - MSSQL_PID=Developer
+      - MSSQL_AGENT_ENABLED=true
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+      - ./backups:/var/opt/mssql/backup
+    networks:
+      - vulnerable_network
+    healthcheck:
+      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P "VulnShop2024!" -Q "SELECT 1" -b
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # Optional: Adminer for database management
+  adminer:
+    image: adminer:latest
+    container_name: vulnerableshop_adminer
+    ports:
+      - "8081:8080"
+    networks:
+      - vulnerable_network
+    depends_on:
+      - db
+    restart: unless-stopped
+    environment:
+      - ADMINER_DEFAULT_SERVER=db
+      - ADMINER_DESIGN=pepa-linha
+
+volumes:
+  sqldata:
+    driver: local
+
+networks:
+  vulnerable_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+          gateway: 172.28.0.1
